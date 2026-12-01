@@ -13,7 +13,7 @@ from wittiot.errors import WittiotError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers.translation import async_get_translations
@@ -93,6 +93,23 @@ class EcowittDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         # 已发送过变更通知的传感器 key，避免反复告警
         self._sensor_change_notified: set[str] = set()
+        # Fork: removers for the platforms' add-new-entities listeners.
+        self._dynamic_add_unsubs: list[CALLBACK_TYPE] = []
+
+    @callback
+    def async_add_dynamic_listener(self, update_callback: CALLBACK_TYPE) -> None:
+        """Fork: add a platform's add-new-entities listener.
+
+        async_unload_entry removes these before the platforms unload, so no
+        entity can be added to a platform that is being torn down.
+        """
+        self._dynamic_add_unsubs.append(self.async_add_listener(update_callback))
+
+    @callback
+    def async_remove_dynamic_listeners(self) -> None:
+        """Fork: remove all add-new-entities listeners (safe to call twice)."""
+        while self._dynamic_add_unsubs:
+            self._dynamic_add_unsubs.pop()()
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:

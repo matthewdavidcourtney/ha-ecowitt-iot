@@ -48,7 +48,7 @@ except ImportError:  # HA < 2026.8，旧常量仍可用
         CONCENTRATION_PARTS_PER_MILLION,
         CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
     )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -882,10 +882,11 @@ async def async_setup_entry(
     else:
         registered_iot = set()
 
-    async def _process_new_data() -> None:
-        # Fork: add nothing unless the entry is fully loaded. During a reload
-        # this runs after the platform was reset; entities added then are
-        # orphaned on the old coordinator, freeze, and block the new ones.
+    @callback
+    def _process_new_data() -> None:
+        # Fork: add nothing unless the entry is fully loaded. Entities added
+        # during a reload are orphaned on the old coordinator, freeze, and
+        # block the new ones ("does not generate unique IDs").
         if entry.state is not ConfigEntryState.LOADED:
             return
         new_entities: list[SensorEntity] = []
@@ -957,11 +958,10 @@ async def async_setup_entry(
         if new_entities:
             async_add_entities(new_entities)
 
-    entry.async_on_unload(
-        coordinator.async_add_listener(
-            lambda: hass.async_create_task(_process_new_data())
-        )
-    )
+    # Fork: run in the poll's own callback (it never awaits), and let
+    # async_unload_entry remove it before the platforms unload.
+    coordinator.async_add_dynamic_listener(_process_new_data)
+    entry.async_on_unload(coordinator.async_remove_dynamic_listeners)
 
 
 class MainDevEcowittSensor(
@@ -1122,9 +1122,6 @@ class SubDevEcowittSensor(
         # 保持旧的 unique_id 格式（基于通道号），确保向后兼容
         self._attr_unique_id = f"{device_name}_{description.key}"
         
-        # 获取传感器唯一 ID 用于属性显示
-        self._sensor_id = coordinator.data.get(f"{description.key}_id")
-        
         self.entity_description = description
 
         # 子设备名称：设备自定义名称优先，否则用wittiot默认英文名
@@ -1203,12 +1200,17 @@ class SubDevEcowittSensor(
         if last_seen is not None:
             attrs["last_seen"] = last_seen
         # 添加传感器唯一 ID（如果可用）
-        # Fork: read it live; a changed ID no longer reloads the integration.
-        sensor_id = self.coordinator.data.get(
-            f"{self.entity_description.key}_id", self._sensor_id
-        )
-        if sensor_id and str(sensor_id).upper() not in SENSOR_ID_INVALID_VALUES:
-            attrs["sensor_id"] = sensor_id
+        # Fork: read it live (an ID change no longer reloads). While the
+        # gateway has no valid ID (sensor lost, FFFFFFFF), use the last ID
+        # the coordinator learned for this channel.
+        key = self.entity_description.key
+        for sensor_id in (
+            self.coordinator.data.get(f"{key}_id"),
+            self.coordinator._sensor_id_map.get(key),
+        ):
+            if sensor_id and str(sensor_id).upper() not in SENSOR_ID_INVALID_VALUES:
+                attrs["sensor_id"] = sensor_id
+                break
         return attrs or None
 
     @property

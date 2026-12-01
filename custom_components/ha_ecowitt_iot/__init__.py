@@ -94,6 +94,12 @@ def _reload_settings(entry: ConfigEntry) -> tuple[dict, dict]:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
 
+    # Fork: stop adding new entities first. Older HA (before 2025.3) keeps the
+    # entry LOADED while platforms unload, so the platforms' state check
+    # alone cannot catch a poll that lands mid-unload.
+    if (coordinator := hass.data.get(DOMAIN, {}).get(entry.entry_id)) is not None:
+        coordinator.async_remove_dynamic_listeners()
+
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id)
