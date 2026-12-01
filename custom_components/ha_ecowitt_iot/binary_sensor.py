@@ -6,7 +6,7 @@ from homeassistant.components.binary_sensor import (
 import dataclasses
 from typing import Any, Final
 from wittiot import MultiSensorInfo, WittiotDataTypes
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import (
     CONF_HOST,
     EntityCategory,
@@ -135,6 +135,11 @@ async def async_setup_entry(
     else:
         registered_iot = set()
     async def _process_new_data() -> None:
+        # Fork: add nothing unless the entry is fully loaded. During a reload
+        # this runs after the platform was reset; entities added then are
+        # orphaned on the old coordinator, freeze, and block the new ones.
+        if entry.state is not ConfigEntryState.LOADED:
+            return
         new_entities: list[BinarySensorEntity] = []
         for desc in BINARYSENSOR_DESCRIPTIONS:
             if desc.key in coordinator.data and desc.key not in registered_main:
@@ -188,7 +193,11 @@ async def async_setup_entry(
                             registered_iot.add(composed_key)
         if new_entities:
             async_add_entities(new_entities)
-    coordinator.async_add_listener(lambda: hass.async_create_task(_process_new_data()))
+    entry.async_on_unload(
+        coordinator.async_add_listener(
+            lambda: hass.async_create_task(_process_new_data())
+        )
+    )
 
 
 class MainDevEcowittBinarySensor(

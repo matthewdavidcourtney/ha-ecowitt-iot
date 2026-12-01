@@ -4,7 +4,7 @@ from wittiot import API
 import asyncio
 import dataclasses
 from homeassistant.core import HomeAssistant
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -62,6 +62,11 @@ async def async_setup_entry(
                     registered_switches.add(f"{item.get('nickname')}_{desc.key}")
     async_add_entities(switches)
     async def _process_new_switches() -> None:
+        # Fork: add nothing unless the entry is fully loaded. During a reload
+        # this runs after the platform was reset; entities added then are
+        # orphaned on the old coordinator, freeze, and block the new ones.
+        if entry.state is not ConfigEntryState.LOADED:
+            return
         new_entities: list[SwitchEntity] = []
         if "iot_list" in coordinator.data:
             iot_data = coordinator.data["iot_list"]
@@ -94,7 +99,11 @@ async def async_setup_entry(
                             registered_switches.add(composed_key)
         if new_entities:
             async_add_entities(new_entities)
-    coordinator.async_add_listener(lambda: hass.async_create_task(_process_new_switches()))
+    entry.async_on_unload(
+        coordinator.async_add_listener(
+            lambda: hass.async_create_task(_process_new_switches())
+        )
+    )
 
 
 class EcowittSwitch(CoordinatorEntity, SwitchEntity):

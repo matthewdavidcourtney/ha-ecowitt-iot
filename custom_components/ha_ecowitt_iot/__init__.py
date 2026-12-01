@@ -18,7 +18,7 @@ except ImportError:  # HA < 2023.12
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service import async_register_admin_service
 
-from .const import DOMAIN
+from .const import CONF_SENSOR_ID_MAP, DOMAIN
 from .coordinator import EcowittDataUpdateCoordinator
 from .recovery import DATA_RECOVERY, async_get_recovery
 
@@ -70,9 +70,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # 注册重新加载函数
-    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
+    # Fork: reload only when a setting changes. The coordinator saves its
+    # learned sensor-ID map into entry.data while polling (e.g. when a weak
+    # sensor is first heard); reloading for that is not needed and raced the
+    # dynamic entity adding (duplicate unique IDs, a frozen entity).
+    settings = _reload_settings(entry)
+
+    async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
+        if _reload_settings(entry) != settings:
+            await async_reload_entry(hass, entry)
+
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     return True
+
+
+def _reload_settings(entry: ConfigEntry) -> tuple[dict, dict]:
+    """Entry data and options, minus the coordinator's own bookkeeping."""
+    data = {k: v for k, v in entry.data.items() if k != CONF_SENSOR_ID_MAP}
+    return data, dict(entry.options)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
