@@ -1,14 +1,26 @@
 # Home Assistant - Ecowitt Official Integration (fork)
 
-> **This is a personal fork** of [Ecowitt/ha-ecowitt-iot](https://github.com/Ecowitt/ha-ecowitt-iot).
-> Changes from upstream (see `custom_components/ha_ecowitt_iot/devices.py`):
-> - Each physical sensor (soil channel, weather station array, T&H channel, ...) gets its own
->   Home Assistant device, linked to the gateway. Outdoor readings (temperature, wind, rain, UV,
->   solar) move to the station device that measures them. Entity IDs and history are unchanged.
-> - Upstream's startup clean-up is disabled. It removed devices of *any* integration whose
->   identifier contained a sensor name such as "CH1 Soil".
+> **This is a personal fork** of [Ecowitt/ha-ecowitt-iot](https://github.com/Ecowitt/ha-ecowitt-iot),
+> kept for one home's setup. It isn't supported and may lag behind upstream. Most people should
+> install the upstream integration. You're welcome to read or borrow from it.
 >
-> Releases are tagged `v<upstream version>-fork.<n>`. Install upstream unless you want these changes.
+> **What's different from upstream**
+> 1. **One device per sensor.** Each physical sensor (soil channel, weather station array, T&H
+>    channel, ...) gets its own Home Assistant device, linked to the gateway. Outdoor readings
+>    (temperature, wind, rain, UV, solar) sit on the station device that measures them.
+>    See `custom_components/ha_ecowitt_iot/devices.py`.
+> 2. **Startup clean-up disabled.** Upstream's clean-up removed devices of *any* integration whose
+>    identifier contained a sensor name such as "CH1 Soil".
+> 3. **Fix: a sensor heard for the first time after start-up froze at its first value.**
+>    Upstream saves the new sensor's ID, which reloads the integration; in the same poll the old,
+>    unloading setup still added the new entities. They froze, and HA rejected the working copies
+>    with "does not generate unique IDs ... already exists". Now: saving sensor IDs no longer
+>    reloads; new entities are only added while the integration is loaded; the add listeners are
+>    removed first on unload; an error while adding new entities is logged instead of stopping
+>    other updates. Tests: `tests/test_dynamic_add.py`.
+>
+> Entity IDs, unique IDs and history are the same as upstream, so switching either way keeps them.
+> Releases are tagged `v<upstream version>-fork.<n>`; in HACS pick a release, not `master`.
  
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
