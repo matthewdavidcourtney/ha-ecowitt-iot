@@ -134,3 +134,10 @@ async def test_no_gateway_device_means_no_link(hass, gateway):
     gateway.set(soil(1, "CF71", 30))
     entry = await gateway.setup()
     assert via_gateway(gateway.coordinator(entry), "GW-NOT-REGISTERED") == {}
+
+
+async def test_devices_cannot_be_deleted_in_the_ui(hass, gateway):
+    """No Delete button on any of this integration's devices."""
+    gateway.set(soil(1, "CF71", 30))
+    entry = await gateway.setup()
+    assert entry.supports_remove_device is False

@@ -125,10 +125,3 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     recovery = async_get_recovery(hass, entry)
     await recovery.async_remove()
     hass.data.get(DATA_RECOVERY, {}).pop(entry.entry_id, None)
-
-
-async def async_remove_config_entry_device(
-    hass: HomeAssistant, entry: ConfigEntry, device_entry: dr.DeviceEntry
-) -> bool:
-    """Fork: allow deleting a sensor's device in the UI, but never the gateway."""
-    return (DOMAIN, f"{entry.unique_id}") not in device_entry.identifiers
