@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from homeassistant.const import CONF_HOST
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 
 from .const import DOMAIN
@@ -99,10 +100,21 @@ def paired_sensor_types(coordinator: Any) -> set[str]:
     }
 
 
-def main_key_sensor_type(coordinator: Any, key: str) -> str | None:
-    """Which paired sensor a 'main' reading comes from, or None for the gateway."""
+def main_key_sensor_type(coordinator: Any, device_name: str, key: str) -> str | None:
+    """Which sensor a 'main' reading comes from, or None for the gateway.
+
+    A sensor counts if it's reporting now, or if its device already exists.
+    The second check stops readings flipping back to the gateway when the
+    sensor list request fails at startup (the library drops it silently).
+    """
     sources = _MAIN_KEY_SOURCES.get(key)
     if not sources:
         return None
     paired = paired_sensor_types(coordinator)
-    return next((t for t in sources if t in paired), None)
+    registry = dr.async_get(coordinator.hass)
+    for sensor_type in sources:
+        if sensor_type in paired or registry.async_get_device(
+            identifiers={(DOMAIN, f"{device_name}_{sensor_type}")}
+        ):
+            return sensor_type
+    return None

@@ -210,7 +210,7 @@ class MainDevEcowittBinarySensor(
 
         # 设置设备信息
         # Fork: put the reading on the sensor that measures it, when paired.
-        sensor_type = main_key_sensor_type(coordinator, description.key)
+        sensor_type = main_key_sensor_type(coordinator, device_name, description.key)
         if sensor_type:
             self._attr_device_info = sub_device_info(
                 coordinator, device_name, sensor_type
