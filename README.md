@@ -18,9 +18,12 @@
 >    reloads; new entities are only added while the integration is loaded; the add listeners are
 >    removed first on unload; an error while adding new entities is logged instead of stopping
 >    other updates. Tests: `tests/test_dynamic_add.py`.
-> 4. **Sensor devices link to the gateway with `via_device_id`** (HA 2026.8+), not the deprecated
->    `via_device`, which logged warnings and made renamed entities fail to re-add. Needs Home
->    Assistant 2026.8 or newer. Tests: `tests/test_devices.py`.
+> 4. **Sensor devices link to the gateway with `via_device_id`** (added in HA 2026.8), not
+>    `via_device` (reported as deprecated from HA 2026.9). The old field logged warnings and made
+>    entities fail to re-add after a rename in the UI. Needs Home Assistant 2026.8 or newer.
+>    Tests: `tests/test_devices.py`.
+> 5. **No "Delete" button on this integration's devices**, so a working sensor can't be removed by
+>    accident. To clear a dead sensor's device, delete and re-add the integration.
 >
 > Entity IDs, unique IDs and history are the same as upstream, so switching either way keeps them.
 > Releases are tagged `v<upstream version>-fork.<n>`; in HACS pick a release, not `master`.
