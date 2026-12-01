@@ -1,4 +1,14 @@
-# Home Assistant - Ecowitt Official Integration
+# Home Assistant - Ecowitt Official Integration (fork)
+
+> **This is a personal fork** of [Ecowitt/ha-ecowitt-iot](https://github.com/Ecowitt/ha-ecowitt-iot).
+> Changes from upstream (see `custom_components/ha_ecowitt_iot/devices.py`):
+> - Each physical sensor (soil channel, weather station array, T&H channel, ...) gets its own
+>   Home Assistant device, linked to the gateway. Outdoor readings (temperature, wind, rain, UV,
+>   solar) move to the station device that measures them. Entity IDs and history are unchanged.
+> - Upstream's startup clean-up is disabled. It removed devices of *any* integration whose
+>   identifier contained a sensor name such as "CH1 Soil".
+>
+> Releases are tagged `v<upstream version>-fork.<n>`. Install upstream unless you want these changes.
  
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)

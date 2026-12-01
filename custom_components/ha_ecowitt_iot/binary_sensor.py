@@ -17,6 +17,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .coordinator import EcowittDataUpdateCoordinator
+from .devices import main_key_sensor_type, sub_device_info
 
 BINARYSENSOR_DESCRIPTIONS = (
     BinarySensorEntityDescription(
@@ -208,13 +209,20 @@ class MainDevEcowittBinarySensor(
         super().__init__(coordinator)
 
         # 设置设备信息
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{device_name}")},
-            manufacturer="Ecowitt",
-            name=f"{device_name}",
-            model=coordinator.data["ver"],
-            configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
-        )
+        # Fork: put the reading on the sensor that measures it, when paired.
+        sensor_type = main_key_sensor_type(coordinator, description.key)
+        if sensor_type:
+            self._attr_device_info = sub_device_info(
+                coordinator, device_name, sensor_type
+            )
+        else:
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, f"{device_name}")},
+                manufacturer="Ecowitt",
+                name=f"{device_name}",
+                model=coordinator.data["ver"],
+                configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
+            )
 
         # 设置唯一ID和实体描述
         self._attr_unique_id = f"{device_name}_{description.key}"
@@ -274,13 +282,8 @@ class SubDevEcowittBinarySensor(
     ) -> None:
         """初始化漏水检测传感器."""
         super().__init__(coordinator)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{device_name}")},
-            manufacturer="Ecowitt",
-            name=f"{device_name}",
-            model=coordinator.data["ver"],
-            configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
-        )
+        # Fork: one device per physical sensor (was: all on the gateway).
+        self._attr_device_info = sub_device_info(coordinator, device_name, sensor_type)
 
         # 设置唯一ID和实体描述
         self._attr_unique_id = f"{device_name}_{description.key}"

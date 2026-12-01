@@ -55,6 +55,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.entity import EntityCategory
 from .const import DOMAIN, SENSOR_ID_INVALID_VALUES
 from .coordinator import EcowittDataUpdateCoordinator
+from .devices import main_key_sensor_type, sub_device_info
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 
@@ -799,7 +800,10 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Set up sensor entities based on a config entry."""
-    async_remove_old_sub_device(hass)
+    # Fork: upstream's clean-up is disabled. It removed every device, of any
+    # integration, whose identifier contained a sensor name such as "CH1 Soil",
+    # which would also delete this fork's per-sensor devices on every start.
+    # async_remove_old_sub_device(hass)
 
     coordinator = hass.data[DOMAIN][entry.entry_id]
     registered_main: set[str] = set()
@@ -969,20 +973,28 @@ class MainDevEcowittSensor(
     ) -> None:
         """Initialize."""
         super().__init__(coordinator)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{device_name}")},
-            manufacturer="Ecowitt",
-            name=f"{device_name}",
-            model=coordinator.data["ver"],
-            configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
-        )
+        # Fork: outdoor readings (temperature, wind, rain...) go on the device
+        # of the sensor that measures them, when that sensor is paired.
+        sensor_type = main_key_sensor_type(coordinator, description.key)
+        if sensor_type:
+            self._attr_device_info = sub_device_info(
+                coordinator, device_name, sensor_type
+            )
+        else:
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, f"{device_name}")},
+                manufacturer="Ecowitt",
+                name=f"{device_name}",
+                model=coordinator.data["ver"],
+                configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
+            )
 
-        # adding mac address as connection info
-        mac = coordinator.data["mac"]
-        if mac:
-            self._attr_device_info["connections"] = {
-                (dr.CONNECTION_NETWORK_MAC, dr.format_mac(mac))
-            }
+            # adding mac address as connection info
+            mac = coordinator.data["mac"]
+            if mac:
+                self._attr_device_info["connections"] = {
+                    (dr.CONNECTION_NETWORK_MAC, dr.format_mac(mac))
+                }
 
         self._attr_unique_id = f"{device_name}_{description.key}"
         self.entity_description = description
@@ -1095,14 +1107,9 @@ class SubDevEcowittSensor(
     ) -> None:
         """Initialize."""
         super().__init__(coordinator)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{device_name}")},
-            manufacturer="Ecowitt",
-            name=f"{device_name}",
-            model=coordinator.data["ver"],
-            configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
-        )
-        
+        # Fork: one device per physical sensor (was: all on the gateway).
+        self._attr_device_info = sub_device_info(coordinator, device_name, sensor_type)
+
         # 保持旧的 unique_id 格式（基于通道号），确保向后兼容
         self._attr_unique_id = f"{device_name}_{description.key}"
         
@@ -1272,13 +1279,16 @@ class SensorIdSensor(
             name=f"{self._fallback_name or self._base_name} Sensor ID",
         )
 
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{device_name}")},
-            manufacturer="Ecowitt",
-            name=f"{device_name}",
-            model=coordinator.data.get("ver", ""),
-            configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
-        )
+        # Fork: put the sensor ID on the same device as the sensor's readings.
+        sensor_type = info.get("dev_type")
+        if not sensor_type and self._my_ch:
+            for k, v in coordinator.api.sensor_info.items():
+                if k.startswith(f"{self._base_name}_ch{self._my_ch}") and v.get(
+                    "dev_type", ""
+                ).startswith(f"CH{self._my_ch} "):
+                    sensor_type = v["dev_type"]
+                    break
+        self._attr_device_info = sub_device_info(coordinator, device_name, sensor_type)
 
     async def async_added_to_hass(self) -> None:
         """实体添加到HA时，加载翻译名称并拼接通道号，避免所有通道同名."""
