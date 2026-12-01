@@ -2,7 +2,7 @@
 
 Upstream puts every entity on the gateway device. This fork gives each sensor
 (soil channel, weather station array, T&H channel, ...) its own device, linked
-to the gateway with via_device. Entity unique IDs are unchanged, so entity IDs
+to the gateway with via_device_id. Entity unique IDs are unchanged, so entity IDs
 and history are kept; entities just move to the new devices.
 """
 
@@ -75,19 +75,36 @@ def sub_device_info(
         manufacturer="Ecowitt",
         name=device_label(sensor_type),
         model=sensor_type,
-        via_device=(DOMAIN, f"{device_name}"),
+        **via_gateway(coordinator, device_name),
     )
+
+
+def via_gateway(coordinator: Any, device_name: str) -> dict[str, str]:
+    """Link to the gateway device: {"via_device_id": <its registry id>}.
+
+    HA 2026.8 replaced via_device=(domain, identifier) with via_device_id; the
+    old form is reported (as an error from core frames, e.g. when an entity is
+    renamed). async_setup_entry registers the gateway device first; if it is
+    missing anyway, the link is left out rather than failing.
+    """
+    gateway = dr.async_get(coordinator.hass).async_get_device_by_identifier(
+        (DOMAIN, device_name), coordinator.config_entry.entry_id
+    )
+    return {"via_device_id": gateway.id} if gateway else {}
 
 
 def gateway_device_info(coordinator: Any, device_name: str) -> DeviceInfo:
     """The gateway device, exactly as upstream defines it."""
-    return DeviceInfo(
+    info = DeviceInfo(
         identifiers={(DOMAIN, f"{device_name}")},
         manufacturer="Ecowitt",
         name=f"{device_name}",
         model=coordinator.data.get("ver", ""),
         configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
     )
+    if mac := coordinator.data.get("mac"):
+        info["connections"] = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(mac))}
+    return info
 
 
 def paired_sensor_types(coordinator: Any) -> set[str]:
@@ -112,9 +129,10 @@ def main_key_sensor_type(coordinator: Any, device_name: str, key: str) -> str | 
         return None
     paired = paired_sensor_types(coordinator)
     registry = dr.async_get(coordinator.hass)
+    entry_id = coordinator.config_entry.entry_id
     for sensor_type in sources:
-        if sensor_type in paired or registry.async_get_device(
-            identifiers={(DOMAIN, f"{device_name}_{sensor_type}")}
+        if sensor_type in paired or registry.async_get_device_by_identifier(
+            (DOMAIN, f"{device_name}_{sensor_type}"), entry_id
         ):
             return sensor_type
     return None

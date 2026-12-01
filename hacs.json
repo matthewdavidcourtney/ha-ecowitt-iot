@@ -1,5 +1,5 @@
 {
     "name": "Ecowitt Official Integration (fork: one device per sensor)",
     "render_readme": true,
-    "homeassistant": "2023.11.0"
+    "homeassistant": "2026.8.0"
 }

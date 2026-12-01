@@ -55,7 +55,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.entity import EntityCategory
 from .const import DOMAIN, SENSOR_ID_INVALID_VALUES
 from .coordinator import EcowittDataUpdateCoordinator
-from .devices import main_key_sensor_type, sub_device_info
+from .devices import main_key_sensor_type, sub_device_info, via_gateway
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 
@@ -1366,7 +1366,7 @@ class IotDeviceSensor(CoordinatorEntity, SensorEntity):
             manufacturer="Ecowitt",
             model=coordinator.data["ver"],
             configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
-            via_device=(DOMAIN, unique_id),
+            **via_gateway(coordinator, unique_id),
         )
 
     @property

@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .coordinator import EcowittDataUpdateCoordinator
-from .devices import main_key_sensor_type, sub_device_info
+from .devices import main_key_sensor_type, sub_device_info, via_gateway
 
 BINARYSENSOR_DESCRIPTIONS = (
     BinarySensorEntityDescription(
@@ -347,7 +347,7 @@ class IotDeviceBinarySensor(CoordinatorEntity, BinarySensorEntity):
             manufacturer="Ecowitt",
             model=coordinator.data["ver"],
             configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
-            via_device=(DOMAIN, unique_id),
+            **via_gateway(coordinator, unique_id),
         )
 
     @property

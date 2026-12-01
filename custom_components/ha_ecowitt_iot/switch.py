@@ -16,6 +16,7 @@ from homeassistant.const import (
 )
 from .const import DOMAIN
 from .coordinator import EcowittDataUpdateCoordinator
+from .devices import via_gateway
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -132,7 +133,7 @@ class EcowittSwitch(CoordinatorEntity, SwitchEntity):
             manufacturer="Ecowitt",
             model=coordinator.data["ver"],
             configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
-            via_device=(DOMAIN, unique_id),
+            **via_gateway(coordinator, unique_id),
         )
 
         if "iot_list" in self.coordinator.data:

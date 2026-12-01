@@ -20,6 +20,7 @@ from homeassistant.helpers.service import async_register_admin_service
 
 from .const import CONF_SENSOR_ID_MAP, DOMAIN
 from .coordinator import EcowittDataUpdateCoordinator
+from .devices import gateway_device_info
 from .recovery import DATA_RECOVERY, async_get_recovery
 
 _LOGGER = logging.getLogger(__name__)
@@ -66,6 +67,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+
+    # Fork: register the gateway device before any entity, so sensor devices
+    # can link to it by its registry id (via_device_id).
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        **gateway_device_info(coordinator, f"{entry.unique_id}"),
+    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
