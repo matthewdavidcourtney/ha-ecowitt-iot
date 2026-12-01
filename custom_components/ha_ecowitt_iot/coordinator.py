@@ -101,9 +101,19 @@ class EcowittDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Fork: add a platform's add-new-entities listener.
 
         async_unload_entry removes these before the platforms unload, so no
-        entity can be added to a platform that is being torn down.
+        entity can be added to a platform that is being torn down. Errors are
+        logged here: on HA before 2026.5 an exception in one listener stops
+        the coordinator calling the rest, so other entities would freeze.
         """
-        self._dynamic_add_unsubs.append(self.async_add_listener(update_callback))
+
+        @callback
+        def _safe_update() -> None:
+            try:
+                update_callback()
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Error adding new Ecowitt entities")
+
+        self._dynamic_add_unsubs.append(self.async_add_listener(_safe_update))
 
     @callback
     def async_remove_dynamic_listeners(self) -> None:

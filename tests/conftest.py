@@ -39,6 +39,11 @@ def soil(ch, sid, val):
     }
 
 
+def leak(ch, val):
+    """Live-data keys of one WH55 leak sensor on channel `ch` (a binary_sensor)."""
+    return {f"leak_ch{ch}": val, f"leak_ch{ch}_batt": 4, f"leak_ch{ch}_signal": 3}
+
+
 class FakeGateway:
     """Live data a fake gateway returns, plus helpers to drive the integration."""
 
